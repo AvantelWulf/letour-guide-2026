@@ -8,6 +8,7 @@ import Layout from "../layouts/listenLayout.astro";
 import "../styles/global.css";
 import ListenAudio from "@/components/sound/ListenAudio";
 import MuteButton from "@/components/ui/muteButton";
+import QuestionButton from "@/components/ui/questionButton";
 import { Button } from "@/components/ui/button";
 
 let muted = false;
@@ -70,11 +71,12 @@ function toggleAudio() {
 					>Mute</Button
 				> -->
 				<MuteButton client:load />
-				<Button
+				<QuestionButton client:load />
+				<!-- <Button
 					variant="letu"
 					className="mt-[6vw] text-[28px] font-bold w-50 h-50 rounded-full px-6 py-2"
 					>Ask A<br />Question</Button
-				>
+				> -->
 			</div>
 		</div>
 
