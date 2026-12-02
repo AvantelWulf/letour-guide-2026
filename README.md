@@ -23,7 +23,7 @@ The system includes a per-channel lock so only one broadcaster can transmit to a
 
 The broadcast page verifies its passcode through a same-origin JSON `POST` to `/api/broadcast-auth`. The passcode is sent in the request body rather than the URL. Successful verification sets an HTTP-only, signed session cookie that expires after about one hour.
 
-Configure these server-side environment variables in Azure App Service under **Configuration → Application settings**:
+Configure these server-side environment variables in Azure App Service under **Settings → Environment Variables**:
 
 - `SITE_ORIGIN`: the exact public origin, such as `https://your-app.azurewebsites.net` (no trailing slash).
 - `BROADCAST_SESSION_SECRET`: a randomly generated secret used to sign the session cookie.
