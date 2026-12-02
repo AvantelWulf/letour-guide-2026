@@ -12,6 +12,7 @@ const WS_URL = `${location.origin}${BASE_URL.replace('client', 'server')}api/ser
 export default function BroadcastMic() {
   const [channel, setChannel] = useState("1");
   const [numUsers, setNumUsers] = useState(0);
+  const [questionPending, setQuestionPending] = useState(false);
   const [microphoneStream, setMicrophoneStream] = useState<MediaStream | null>(null);
   const [micEnable, setMicEnable] = useState(false);
   const [hasLock, setHasLock] = useState(false);
@@ -25,24 +26,34 @@ export default function BroadcastMic() {
     if (!audioContext) return;
 
     const playTone = () => {
-      const startTime = audioContext.currentTime;
-      const oscillator = audioContext.createOscillator();
-      const gainNode = audioContext.createGain();
+      const tones = [
+        { frequency: 880, offset: 0, duration: 0.13 },
+        { frequency: 554, offset: 0.18, duration: 0.2 },
+      ];
 
-      oscillator.type = "sine";
-      oscillator.frequency.setValueAtTime(880, startTime);
-      gainNode.gain.setValueAtTime(0.0001, startTime);
-      gainNode.gain.exponentialRampToValueAtTime(0.15, startTime + 0.02);
-      gainNode.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.3);
+      for (const tone of tones) {
+        const startTime = audioContext.currentTime + tone.offset;
+        const oscillator = audioContext.createOscillator();
+        const gainNode = audioContext.createGain();
 
-      oscillator.connect(gainNode);
-      gainNode.connect(audioContext.destination);
-      oscillator.onended = () => {
-        oscillator.disconnect();
-        gainNode.disconnect();
-      };
-      oscillator.start(startTime);
-      oscillator.stop(startTime + 0.3);
+        oscillator.type = "sine";
+        oscillator.frequency.setValueAtTime(tone.frequency, startTime);
+        gainNode.gain.setValueAtTime(0.0001, startTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.15, startTime + 0.015);
+        gainNode.gain.exponentialRampToValueAtTime(
+          0.0001,
+          startTime + tone.duration
+        );
+
+        oscillator.connect(gainNode);
+        gainNode.connect(audioContext.destination);
+        oscillator.onended = () => {
+          oscillator.disconnect();
+          gainNode.disconnect();
+        };
+        oscillator.start(startTime);
+        oscillator.stop(startTime + tone.duration);
+      }
     };
 
     if (audioContext.state === "running") {
@@ -88,6 +99,7 @@ export default function BroadcastMic() {
           parsed.type === "question_request" &&
           parsed.channel === channel
         ) {
+          setQuestionPending(true);
           playQuestionNotification();
           return;
         }
@@ -263,6 +275,31 @@ export default function BroadcastMic() {
           {hasLock ? (micEnable ? "Stop Mic" : "Start Mic") : "[No broadcast privileges]"}
         </Button>
 
+      </div>
+      <div className="flex flex-col items-center space-y-4">
+        <Button
+          variant="letu"
+          className={`mt-[1vw] text-[28px] font-bold w-r40 h-40 rounded-full px-6 py-2 ${
+            questionPending
+              ? "bg-red-600 hover:bg-red-500"
+              : "bg-yellow-700"
+          }`}
+          onClick={() => setQuestionPending(false)}
+        >
+          {questionPending ? (
+            <>
+              Question Received
+              <br />
+              Tap to Clear
+            </>
+          ) : (
+            <>
+              No Incoming
+              <br />
+              Questions
+            </>
+          )}
+        </Button>
       </div>
     </div>
     

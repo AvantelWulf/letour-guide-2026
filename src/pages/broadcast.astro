@@ -5,7 +5,6 @@ import "../styles/global.css";
 import defineConfig from "astro.config.mjs";
 //Component Imports
 import Layout from "../layouts/listenLayout.astro";
-import { Button } from "@/components/ui/button";
 import { navigate } from "astro:transitions/client";
 import BroadcastSoundbyte from "@/components/sound/BroadcastSoundbyte";
 import BroadcastMic from "@/components/sound/BroadcastMic";
@@ -38,11 +37,6 @@ const isAuthenticated = isBroadcastSessionValid(sessionToken, sessionSecret);
 
 					<BroadcastMic client:only="react" />
 
-				<div class="flex flex-col items-center space-y-4">
-					<Button variant="letu" className="mt-[1vw] text-[28px] font-bold w-r40 h-40 bg-yellow-700 rounded-full px-6 py-2">
-						No Incoming<br />Questions
-					</Button>
-				</div>
 			</div>
 		</div>
 	) : (

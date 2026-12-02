@@ -14,7 +14,7 @@ export default function QuestionButton() {
 
         const timeout = window.setTimeout(() => {
             setSpeakerNotified(false);
-        }, 1_000);
+        }, 8_000);
 
         return () => window.clearTimeout(timeout);
     }, [speakerNotified]);
