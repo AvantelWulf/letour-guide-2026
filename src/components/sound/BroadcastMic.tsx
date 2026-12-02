@@ -39,7 +39,7 @@ export default function BroadcastMic() {
         oscillator.type = "sine";
         oscillator.frequency.setValueAtTime(tone.frequency, startTime);
         gainNode.gain.setValueAtTime(0.0001, startTime);
-        gainNode.gain.exponentialRampToValueAtTime(0.15, startTime + 0.015);
+        gainNode.gain.exponentialRampToValueAtTime(0.6, startTime + 0.015);
         gainNode.gain.exponentialRampToValueAtTime(
           0.0001,
           startTime + tone.duration
@@ -281,7 +281,7 @@ export default function BroadcastMic() {
           variant="letu"
           className={`mt-[1vw] text-[28px] font-bold w-r40 h-40 rounded-full px-6 py-2 ${
             questionPending
-              ? "bg-red-600 hover:bg-red-500"
+              ? "bg-yellow-400 hover:bg-yellow-300"
               : "bg-yellow-700"
           }`}
           onClick={() => setQuestionPending(false)}
