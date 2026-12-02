@@ -182,6 +182,26 @@ export const GET = (ctx) => {
       }
       return;
     }
+
+    if (type === 'question_request') {
+      if (socket.role !== 'listener' || !socket.channel) return;
+
+      const broadcaster = locks[socket.channel]?.ownerSocket;
+      if (
+        broadcaster?.role === 'broadcaster' &&
+        broadcaster.readyState === WebSocket.OPEN
+      ) {
+        try {
+          broadcaster.send(JSON.stringify({
+            type: 'question_request',
+            channel: socket.channel
+          }));
+        } catch (error) {
+          console.error('Failed to forward question request:', error);
+        }
+      }
+      return;
+    }
   };
 
   // Schedule a single global cleanup interval to remove inactive listeners

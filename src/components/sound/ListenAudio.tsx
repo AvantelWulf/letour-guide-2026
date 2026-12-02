@@ -66,6 +66,14 @@ export default function ListenAudio() {
     ws.binaryType = "arraybuffer";
     wsRef.current = ws;
 
+    const handleQuestionRequest = () => {
+      if (ws.readyState === WebSocket.OPEN){
+        ws.send(JSON.stringify({type: "question_request"}));
+      }
+    }
+    
+    window.addEventListener("question:request", handleQuestionRequest);
+
     ws.onopen = () => {
       // tell server we are a listener for this channel
       ws.send(JSON.stringify({ type: "join", channel, role: "listener" }));
@@ -209,6 +217,7 @@ export default function ListenAudio() {
       } catch (e) {}
       window.removeEventListener("pointerdown", resumeAudioContext);
       window.removeEventListener("keydown", resumeAudioContext);
+      window.removeEventListener("question:request", handleQuestionRequest);
       ws.close();
       // Cleanup timeout
       if (playingTimeoutRef.current) clearTimeout(playingTimeoutRef.current);

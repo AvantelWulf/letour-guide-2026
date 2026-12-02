@@ -20,6 +20,40 @@ export default function BroadcastMic() {
   const audioCtxRef = useRef<AudioContext | null>(null);
   useScreenWakeLock(micEnable);
 
+  const playQuestionNotification = () => {
+    const audioContext = audioCtxRef.current;
+    if (!audioContext) return;
+
+    const playTone = () => {
+      const startTime = audioContext.currentTime;
+      const oscillator = audioContext.createOscillator();
+      const gainNode = audioContext.createGain();
+
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(880, startTime);
+      gainNode.gain.setValueAtTime(0.0001, startTime);
+      gainNode.gain.exponentialRampToValueAtTime(0.15, startTime + 0.02);
+      gainNode.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.3);
+
+      oscillator.connect(gainNode);
+      gainNode.connect(audioContext.destination);
+      oscillator.onended = () => {
+        oscillator.disconnect();
+        gainNode.disconnect();
+      };
+      oscillator.start(startTime);
+      oscillator.stop(startTime + 0.3);
+    };
+
+    if (audioContext.state === "running") {
+      playTone();
+    } else {
+      void audioContext.resume().then(playTone).catch((error) => {
+        console.error("Unable to play question notification:", error);
+      });
+    }
+  };
+
   //useEffect to set up websocket connection when channel changes
   useEffect(() => {
     // setNumUsers(0);
@@ -50,6 +84,13 @@ export default function BroadcastMic() {
     ws.onmessage = (msg) => {
       try {
         const parsed = JSON.parse(msg.data);
+        if (
+          parsed.type === "question_request" &&
+          parsed.channel === channel
+        ) {
+          playQuestionNotification();
+          return;
+        }
         if (parsed.type === "num_users" && typeof parsed.count === "number") {
           setNumUsers(parsed.count);
         }
@@ -199,6 +240,15 @@ export default function BroadcastMic() {
           }
           variant="letu"
                 onClick={async () => {
+                const audioContext = audioCtxRef.current;
+                if (audioContext && audioContext.state !== "running") {
+                  try {
+                    await audioContext.resume();
+                  } catch (error) {
+                    console.error("Unable to resume broadcaster audio:", error);
+                  }
+                }
+
           // If enabling, and we don't have the lock, request it and set pending
           if (!micEnable && !hasLock) {
             setPendingStartMic(true);
