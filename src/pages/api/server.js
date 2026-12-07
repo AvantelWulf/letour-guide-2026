@@ -55,7 +55,7 @@ export const GET = (ctx) => {
       if (client.role === 'listener' && client.readyState === WebSocket.OPEN) {
         client.send(JSON.stringify({
           type: 'question_state',
-          pending: pendingListeners?.has(client.listenerID) ?? false
+          pending: pendingListeners?.has(client.listenerId) ?? false
         }));
       }
     });
@@ -131,7 +131,7 @@ export const GET = (ctx) => {
       return;
     }
 
-    const { type, channel, data, role, listenerID } = parsed;
+    const { type, channel, data, role, listenerId } = parsed;
 
     if (type === 'join') {
       const joinedRole = role || 'listener';
@@ -198,7 +198,7 @@ export const GET = (ctx) => {
         if (socket.readyState === WebSocket.OPEN) {
           socket.send(JSON.stringify({
             type: 'question_state',
-            pending: pendingQuestionListeners[channel]?.has(socke.listenerID) ?? false
+            pending: pendingQuestionListeners[channel]?.has(socket.listenerId) ?? false
           }));
         }
       }
@@ -220,7 +220,7 @@ export const GET = (ctx) => {
     }
 
     if (type === 'question_request') {
-      if (socket.role !== 'listener' || !socket.channel || !socket.listenerID) return;
+      if (socket.role !== 'listener' || !socket.channel || !socket.listenerId) return;
 
       const broadcaster = locks[socket.channel]?.ownerSocket;
       if (
@@ -229,8 +229,8 @@ export const GET = (ctx) => {
       ) {
         try {
           const pendingListeners = pendingQuestionListeners[socket.channel] ??= new Set();
-          if (pendingListeners.has(socket.listenerID)) return;
-          pendingListeners.add(socke.listenerID);
+          if (pendingListeners.has(socket.listenerId)) return;
+          pendingListeners.add(socket.listenerId);
           broadcastQuestionState(socket.channel);
           broadcaster.send(JSON.stringify({
             type: 'question_request',
