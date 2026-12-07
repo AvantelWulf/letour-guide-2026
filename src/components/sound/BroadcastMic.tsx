@@ -286,6 +286,7 @@ export default function BroadcastMic() {
               ? "bg-yellow-400 hover:bg-yellow-500"
               : "bg-yellow-700 hover:bg-yellow-700"
           }`}
+          disabled={!hasLock}
           onClick={() => {
             const ws = wsRef.current;
             if (!hasLock || ws?.readyState !== WebSocket.OPEN) return;

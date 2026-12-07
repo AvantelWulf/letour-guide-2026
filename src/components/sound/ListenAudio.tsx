@@ -23,6 +23,18 @@ export default function ListenAudio() {
   // Add a ref to track the silence timeout
   const playingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
+  //Listener ID to prevent question button spamming
+  const LISTENER_ID_STORAGE_KEY = "letour-guide-listener-id";
+
+  function getOrCreateListenerId() : string {
+    const existingId = window.localStorage.getItem(LISTENER_ID_STORAGE_KEY);
+    if (existingId) return existingId;
+
+    const listenerId = window.crypto.randomUUID();
+    window.localStorage.setItem(LISTENER_ID_STORAGE_KEY, listenerId);
+    return listenerId;
+  }
+
   //useEffect to set up websocket connection when channel changes
   useEffect(() => {
     for (const source of scheduledSourcesRef.current) {
@@ -76,7 +88,16 @@ export default function ListenAudio() {
 
     ws.onopen = () => {
       // tell server we are a listener for this channel
-      ws.send(JSON.stringify({ type: "join", channel, role: "listener" }));
+      let listenerId: string;
+      try {
+        listenerId = getOrCreateListenerId();
+      }
+      catch (error) {
+        console.error("Unable to load or save listener ID", error);
+        ws.close();
+        return;
+      }
+      ws.send(JSON.stringify({ type: "join", channel, role: "listener", listenerId, }));
       // start a lightweight application-level heartbeat so server can detect and close
       // truly inactive pages. Heartbeat interval only for listeners.
       const HEARTBEAT_MS = 10000; // send heartbeat every 10s

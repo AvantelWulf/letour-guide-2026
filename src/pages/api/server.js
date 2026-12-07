@@ -24,13 +24,13 @@ export const GET = (ctx) => {
     // { channelId: { ownerId, ownerSocket, timeoutHandle, lastActive } }
     globalThis.wsLocks = {};
   }
-  if (!globalThis.wsQuestionStates) {
-    globalThis.wsQuestionStates = {};
+  if (!globalThis.wsPendingQuestionListeners) {
+    globalThis.wsPendingQuestionListeners = {};
   }
 
   const channels = globalThis.wsChannels;
   const locks = globalThis.wsLocks;
-  const questionStates = globalThis.wsQuestionStates;
+  const pendingQuestionListeners = globalThis.wsPendingQuestionListeners;
 
   // lock timeout (ms) used to auto-release on inactivity (10 seconds)
   const INACTIVITY_TIMEOUT_MS = 10000;
@@ -49,11 +49,13 @@ export const GET = (ctx) => {
   }
 
   function broadcastQuestionState(channelId) {
+    const pendingListeners = pendingQuestionListeners[channelId];
+
     channels[channelId]?.forEach(client => {
       if (client.role === 'listener' && client.readyState === WebSocket.OPEN) {
         client.send(JSON.stringify({
           type: 'question_state',
-          pending: Boolean(questionStates[channelId])
+          pending: pendingListeners?.has(client.listenerID) ?? false
         }));
       }
     });
@@ -129,11 +131,23 @@ export const GET = (ctx) => {
       return;
     }
 
-    const { type, channel, data, role } = parsed;
+    const { type, channel, data, role, listenerID } = parsed;
 
     if (type === 'join') {
+      const joinedRole = role || 'listener';
+      if (joinedRole === 'listener') {
+        const isValidListenerId = 
+        typeof listenerId === 'string' && 
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(listenerId);
+
+        if (!isValidListenerId) {
+          socket.close(1008, 'Invalid listern ID');
+          return;
+        }
+        socket.listenerId = listenerId;
+      }
       socket.channel = channel;
-      socket.role = role || 'listener';
+      socket.role = joinedRole;
       channels[channel] = channels[channel] || new Set();
       channels[channel].add(socket);
       broadcastToChannel(channel, {
@@ -184,7 +198,7 @@ export const GET = (ctx) => {
         if (socket.readyState === WebSocket.OPEN) {
           socket.send(JSON.stringify({
             type: 'question_state',
-            pending: Boolean(questionStates[channel])
+            pending: pendingQuestionListeners[channel]?.has(socke.listenerID) ?? false
           }));
         }
       }
@@ -206,7 +220,7 @@ export const GET = (ctx) => {
     }
 
     if (type === 'question_request') {
-      if (socket.role !== 'listener' || !socket.channel) return;
+      if (socket.role !== 'listener' || !socket.channel || !socket.listenerID) return;
 
       const broadcaster = locks[socket.channel]?.ownerSocket;
       if (
@@ -214,7 +228,9 @@ export const GET = (ctx) => {
         broadcaster.readyState === WebSocket.OPEN
       ) {
         try {
-          questionStates[socket.channel] = true;
+          const pendingListeners = pendingQuestionListeners[socket.channel] ??= new Set();
+          if (pendingListeners.has(socket.listenerID)) return;
+          pendingListeners.add(socke.listenerID);
           broadcastQuestionState(socket.channel);
           broadcaster.send(JSON.stringify({
             type: 'question_request',
@@ -226,7 +242,7 @@ export const GET = (ctx) => {
       }
       return;
     }
-    
+
     if (type === 'clear_questions') {
       if (
         socket.role !== 'broadcaster' ||
@@ -236,7 +252,7 @@ export const GET = (ctx) => {
         return;
       }
 
-      questionStates[socket.channel] = false;
+      pendingQuestionListeners[socket.channel]?.clear();
       broadcastQuestionState(socket.channel);
       return;
     }
