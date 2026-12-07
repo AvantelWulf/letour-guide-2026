@@ -13,6 +13,7 @@ export default function BroadcastMic() {
   const [channel, setChannel] = useState("1");
   const [numUsers, setNumUsers] = useState(0);
   const [questionPending, setQuestionPending] = useState(false);
+  const [questionCount, setQuestionCount] = useState(0);
   const [microphoneStream, setMicrophoneStream] = useState<MediaStream | null>(null);
   const [micEnable, setMicEnable] = useState(false);
   const [hasLock, setHasLock] = useState(false);
@@ -100,6 +101,7 @@ export default function BroadcastMic() {
           parsed.channel === channel
         ) {
           setQuestionPending(true);
+          setQuestionCount((count) => count + 1);
           playQuestionNotification();
           return;
         }
@@ -284,11 +286,18 @@ export default function BroadcastMic() {
               ? "bg-yellow-400 hover:bg-yellow-500"
               : "bg-yellow-700 hover:bg-yellow-700"
           }`}
-          onClick={() => setQuestionPending(false)}
+          onClick={() => {
+            const ws = wsRef.current;
+            if (!hasLock || ws?.readyState !== WebSocket.OPEN) return;
+
+            ws.send(JSON.stringify({ type: "clear_questions"}));
+            setQuestionPending(false);
+            setQuestionCount(0);
+          }}
         >
           {questionPending ? (
             <>
-              Question Received
+              Questions Received: {questionCount}
               <br />
               Tap to Clear
             </>

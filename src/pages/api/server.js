@@ -24,8 +24,13 @@ export const GET = (ctx) => {
     // { channelId: { ownerId, ownerSocket, timeoutHandle, lastActive } }
     globalThis.wsLocks = {};
   }
+  if (!globalThis.wsQuestionStates) {
+    globalThis.wsQuestionStates = {};
+  }
+
   const channels = globalThis.wsChannels;
   const locks = globalThis.wsLocks;
+  const questionStates = globalThis.wsQuestionStates;
 
   // lock timeout (ms) used to auto-release on inactivity (10 seconds)
   const INACTIVITY_TIMEOUT_MS = 10000;
@@ -41,6 +46,17 @@ export const GET = (ctx) => {
         }
       });
     }
+  }
+
+  function broadcastQuestionState(channelId) {
+    channels[channelId]?.forEach(client => {
+      if (client.role === 'listener' && client.readyState === WebSocket.OPEN) {
+        client.send(JSON.stringify({
+          type: 'question_state',
+          pending: Boolean(questionStates[channelId])
+        }));
+      }
+    });
   }
 
   function releaseLock(channelId, reason = 'timeout') {
@@ -165,6 +181,12 @@ export const GET = (ctx) => {
             socket.send(JSON.stringify({ type: 'lock_owner', channel, ownerId: lock.ownerId }));
           }
         }
+        if (socket.readyState === WebSocket.OPEN) {
+          socket.send(JSON.stringify({
+            type: 'question_state',
+            pending: Boolean(questionStates[channel])
+          }));
+        }
       }
     }
 
@@ -192,6 +214,8 @@ export const GET = (ctx) => {
         broadcaster.readyState === WebSocket.OPEN
       ) {
         try {
+          questionStates[socket.channel] = true;
+          broadcastQuestionState(socket.channel);
           broadcaster.send(JSON.stringify({
             type: 'question_request',
             channel: socket.channel
@@ -200,6 +224,20 @@ export const GET = (ctx) => {
           console.error('Failed to forward question request:', error);
         }
       }
+      return;
+    }
+    
+    if (type === 'clear_questions') {
+      if (
+        socket.role !== 'broadcaster' ||
+        !socket.channel ||
+        locks[socket.channel]?.ownerSocket !== socket
+      ) {
+        return;
+      }
+
+      questionStates[socket.channel] = false;
+      broadcastQuestionState(socket.channel);
       return;
     }
   };
@@ -216,8 +254,8 @@ export const GET = (ctx) => {
               if (isListener) {
                 const last = client.lastSeen || 0;
                 if (now - last > LISTENER_INACTIVITY_MS) {
-                  console.log(`\x1b[90m Kicking inactive listener ${client._id} from channel ${channelId} (idle ${Math.round((now-last)/1000)}s) \x1b[0m`);
-                  try { client.close(); } catch (e) {}
+                  console.log(`\x1b[90m Kicking inactive listener ${client._id} from channel ${channelId} (idle ${Math.round((now - last) / 1000)}s) \x1b[0m`);
+                  try { client.close(); } catch (e) { }
                 }
               }
             } catch (e) {

@@ -10,14 +10,18 @@ export default function QuestionButton() {
     };
 
     useEffect(() => {
-        if (!speakerNotified) return;
+        const handleQuestionState = (event: Event) => {
+            if (!(event instanceof CustomEvent)) return;
 
-        const timeout = window.setTimeout(() => {
-            setSpeakerNotified(false);
-        }, 8_000);
+            const pending = (event as CustomEvent<{ pending: unknown }>).detail.pending;
+            if (typeof pending === "boolean") {
+                setSpeakerNotified(pending);
+            }
+        };
 
-        return () => window.clearTimeout(timeout);
-    }, [speakerNotified]);
+        window.addEventListener("question:state", handleQuestionState);
+        return () => window.removeEventListener("question:state", handleQuestionState);
+    }, []);
 
     return (
         <Button

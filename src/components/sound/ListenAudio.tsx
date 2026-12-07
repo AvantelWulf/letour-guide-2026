@@ -98,6 +98,17 @@ export default function ListenAudio() {
         if (typeof msg.data === "string") {
           const parsed = JSON.parse(msg.data);
 
+          if (
+            parsed.type === "question_state" && typeof parsed.pending === "boolean"
+          ) {
+            window.dispatchEvent(
+              new CustomEvent("question:state", {
+                detail: { pending: parsed.pending },
+              })
+            );
+            return;
+          }
+
           if (parsed.type === "num_users") {
             setNumUsers(parsed.count);   // <-- UPDATE React state here
             return;
